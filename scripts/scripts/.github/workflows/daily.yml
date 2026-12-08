@@ -2,8 +2,8 @@ name: Daily Court Judgment Pipeline
 
 on:
   schedule:
-    - cron: "0 1 * * *"   # 每天台灣時間上午 09:00
-  workflow_dispatch:       # 讓你隨時可以按按鈕手動測試
+    - cron: "0 1 * * *"
+  workflow_dispatch:
 
 jobs:
   run-pipeline:
@@ -17,14 +17,17 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Python packages
-        run: pip install -r requirements.txt
+      - name: Install Python packages and Playwright browser
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
 
-      - name: Init tables and extract pending cases
+      - name: Crawl judgments and extract with AI
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          BATCH_SIZE: "50"
+          BATCH_SIZE: "30"
         run: |
           PYTHONPATH=scripts python -c "from db import init_tables; init_tables()"
+          PYTHONPATH=scripts python scripts/crawl_court.py
           PYTHONPATH=scripts python scripts/extract_ai.py
