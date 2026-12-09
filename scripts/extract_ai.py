@@ -7,7 +7,7 @@ from google.genai import types
 from db import get_conn
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "50"))
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "25"))
 
 SYSTEM_INSTRUCTION = """你是台灣保險法與車禍民事損害賠償分析引擎，只能輸出合法 JSON。
 若 category 為 INSURANCE：
@@ -60,12 +60,17 @@ def run_extraction():
                     """, (case_id,))
                 conn.commit()
                 print(f"已完成：{case_id}")
-                time.sleep(0.5)
+                time.sleep(4.5)  # 配合免費版每分鐘 15 次上限，每筆間隔 4.5 秒
             except Exception as e:
-                print(f"處理失敗 {case_id}：{e}")
-                with conn.cursor() as cur:
-                    cur.execute("UPDATE raw_cases SET ai_status = 'ERROR' WHERE case_id = %s", (case_id,))
-                conn.commit()
+                err_msg = str(e)
+                print(f"處理失敗 {case_id}：{err_msg}")
+                if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
+                    print("觸發每分鐘頻率限制，休息 45 秒後繼續...")
+                    time.sleep(45)
+                else:
+                    with conn.cursor() as cur:
+                        cur.execute("UPDATE raw_cases SET ai_status = 'ERROR' WHERE case_id = %s", (case_id,))
+                    conn.commit()
 
 if __name__ == "__main__":
     run_extraction()
