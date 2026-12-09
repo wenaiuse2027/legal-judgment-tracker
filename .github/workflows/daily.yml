@@ -28,6 +28,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BATCH_SIZE: "30"
         run: |
-          PYTHONPATH=scripts python -c "from db import init_tables; init_tables()"
+          PYTHONPATH=scripts python -c "from db import init_tables, get_conn; init_tables(); c=get_conn(); cur=c.cursor(); cur.execute(\"UPDATE raw_cases SET ai_status='PENDING' WHERE ai_status='ERROR'\"); c.commit(); c.close()"
           PYTHONPATH=scripts python scripts/crawl_court.py
           PYTHONPATH=scripts python scripts/extract_ai.py
