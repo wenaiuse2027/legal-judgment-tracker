@@ -1,28 +1,26 @@
 import time
 from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright
-from db import insert_case_if_new
+from db import get_conn
 
 SEARCH_QUERIES = [
-    {"category": "INSURANCE", "keyword": "保險契約 理賠"},
-    {"category": "TRAFFIC", "keyword": "損害賠償 精神慰撫金"},
+    {"category": "INSURANCE", "keyword": "保險契約 理賠 給付保險金"},
+    {"category": "TRAFFIC", "keyword": "車禍 損害賠償 精神慰撫金"},
 ]
 
-COURT_NAMES = {
-    "最高法院", "臺灣高等法院", "智慧財產及商業法院",
-    "臺灣高等法院 臺中分院", "臺灣高等法院 臺南分院",
-    "臺灣高等法院 高雄分院", "臺灣高等法院 花蓮分院",
-    "臺灣臺北地方法院", "臺灣士林地方法院", "臺灣新北地方法院",
-    "臺灣桃園地方法院", "臺灣新竹地方法院", "臺灣苗栗地方法院",
-    "臺灣臺中地方法院", "臺灣彰化地方法院", "臺灣南投地方法院",
-    "臺灣雲林地方法院", "臺灣嘉義地方法院", "臺灣臺南地方法院",
-    "臺灣高雄地方法院", "臺灣橋頭地方法院", "臺灣屏東地方法院",
-    "臺灣宜蘭地方法院", "臺灣花蓮地方法院", "臺灣臺東地方法院",
-    "臺灣澎湖地方法院", "福建高等法院金門分院", "福建金門地方法院", "福建連江地方法院",
-    "查詢結果"
-}
+EXCLUDE_WORDS = ("執事聲", "消債", "聲請", "抗告", "裁定", "補", "救", "醫")
 
-def run_crawl(days_back: int = 14):
+def ensure_extra_columns():
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("ALTER TABLE structured_cases ADD COLUMN IF NOT EXISTS case_title TEXT;")
+            cur.execute("ALTER TABLE structured_cases ADD COLUMN IF NOT EXISTS source_url TEXT;")
+            cur.execute("ALTER TABLE raw_cases ADD COLUMN IF NOT EXISTS case_title TEXT;")
+            cur.execute("ALTER TABLE raw_cases ADD COLUMN IF NOT EXISTS source_url TEXT;")
+        conn.commit()
+
+def run_crawl(days_back: int = 21):
+    ensure_extra_columns()
     now_tw = datetime.now(timezone(timedelta(hours=8)))
     start_dt = now_tw - timedelta(days=days_back)
 
@@ -66,18 +64,18 @@ def run_crawl(days_back: int = 14):
                         for it in items:
                             h = it["href"]
                             txt = " ".join(it["text"].split())
-                            if not h or not txt:
+                            if not h or not txt or "年度" not in txt:
                                 continue
-                            if txt in COURT_NAMES or txt.isdigit():
+                            if any(w in txt for w in EXCLUDE_WORDS):
                                 continue
                             if any(k in h.lower() for k in ["data.aspx", "jdoc"]):
                                 candidates.append({"href": h, "text": txt})
                     except Exception:
                         pass
 
-                print(f"過濾後找到 {len(candidates)} 筆疑似判決連結")
+                print(f"篩選後找到 {len(candidates)} 筆實體判決連結")
 
-                for item in candidates[:10]:
+                for item in candidates[:12]:
                     href = item["href"]
                     title = item["text"]
                     detail_url = href if href.startswith("http") else f"https://judgment.judicial.gov.tw/FJUD/{href.lstrip('/')}"
@@ -88,16 +86,19 @@ def run_crawl(days_back: int = 14):
                         body_text = detail_page.locator("body").inner_text()
                         case_id = href.split("id=")[-1].split("&")[0] if "id=" in href else title[:80]
                         if case_id and len(body_text) > 500:
-                            is_new = insert_case_if_new(
-                                case_id=case_id,
-                                source="COURT",
-                                category=q["category"],
-                                decision_date=now_tw.strftime("%Y-%m-%d"),
-                                text=body_text,
-                            )
-                            if is_new:
+                            with get_conn() as conn:
+                                with conn.cursor() as cur:
+                                    cur.execute("""
+                                        INSERT INTO raw_cases (case_id, source, category, decision_date, summary_excerpt, ai_status, case_title, source_url)
+                                        VALUES (%s, 'COURT', %s, %s, %s, 'PENDING', %s, %s)
+                                        ON CONFLICT (case_id) DO NOTHING
+                                        RETURNING case_id
+                                    """, (case_id, q["category"], now_tw.strftime("%Y-%m-%d"), body_text[:12000], title, detail_url))
+                                    inserted = cur.fetchone()
+                                conn.commit()
+                            if inserted:
                                 total_new += 1
-                                print(f"新增判決：{case_id} | {title[:30]}")
+                                print(f"新增判決：{title[:35]}")
                     except Exception as e:
                         print(f"讀取單筆失敗：{e}")
                     finally:
@@ -112,4 +113,4 @@ def run_crawl(days_back: int = 14):
     print(f"本次爬蟲結束，共新增 {total_new} 筆新判決。")
 
 if __name__ == "__main__":
-    run_crawl(days_back=14)
+    run_crawl(days_back=21)
