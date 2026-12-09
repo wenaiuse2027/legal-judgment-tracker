@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>保險理賠與車禍慰撫金判決分析儀表板</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --win: #16a34a;
+      --partial: #d97706;
+      --lose: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 20px 28px;
+    }
+    header h1 { margin: 0 0 6px; font-size: 20px; }
+    header p { margin: 0; color: #cbd5e1; font-size: 13px; }
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px 40px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+    .tab-btn {
+      padding: 10px 18px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .stat-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .bar-wrap {
+      display: flex;
+      height: 18px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin-top: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    tr.clickable:hover { background: #eff6ff; cursor: pointer; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .b-win { background: #dcfce7; color: var(--win); }
+    .b-partial { background: #fef3c7; color: var(--partial); }
+    .b-lose { background: #fee2e2; color: var(--lose); }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 760px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 22px;
+    }
+    .modal-top { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+    .close-btn {
+      border: none;
+      background: #f1f5f9;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    a.ext-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+    a.ext-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>保險理賠與車禍精神慰撫金判決分析儀表板</h1>
+    <p id="meta-info">資料載入中...</p>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="insurance">保險理賠勝敗訴比例</button>
+      <button class="tab-btn" data-tab="traffic">車禍精神慰撫金統計</button>
+    </div>
+
+    <!-- 保險分頁 -->
+    <section id="panel-insurance" class="panel active">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:17px;">篩選條件（保險公司 / 關鍵字）</h2>
+        <div class="filters">
+          <select id="ins-company">
+            <option value="">全部保險公司</option>
+          </select>
+          <input id="ins-keyword" type="text" placeholder="輸入關鍵字（如：實支實付、癌症、拒賠、意外）" />
+        </div>
+
+        <div class="stats-grid" id="ins-stats"></div>
+        <div class="bar-wrap" id="ins-bar"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;font-size:17px;">符合條件的保險判決（點擊任一列可看詳情與原文連結）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>判決案號</th>
+              <th>保險公司</th>
+              <th>結果</th>
+              <th>核心爭點</th>
+              <th>請求 / 判賠</th>
+            </tr>
+          </thead>
+          <tbody id="ins-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 車禍分頁 -->
+    <section id="panel-traffic" class="panel">
+      <div class="card">
+        <h2 style="margin-top:0;font-size:17px;">不同傷勢精神慰撫金統計（最低 / 最高 / 均值）</h2>
+        <div class="filters">
+          <select id="tr-injury-select">
+            <option value="">全部傷勢（彙整）</option>
+          </select>
+          <input id="tr-keyword" type="text" placeholder="輸入傷勢關鍵字（如：骨折、腦震盪、撕裂傷）" />
+        </div>
+
+        <div class="stats-grid" id="tr-stats"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;font-size:17px;">各傷勢金額彙整表（點擊傷勢可篩選）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>傷勢類別</th>
+              <th>案件數</th>
+              <th>最低慰撫金</th>
+              <th>平均慰撫金</th>
+              <th>最高慰撫金</th>
+            </tr>
+          </thead>
+          <tbody id="tr-summary-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0;font-size:17px;">參考車禍判決清單（點擊任一列可看詳情與原文連結）</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>判決案號</th>
+              <th>傷勢</th>
+              <th>過失比例</th>
+              <th>精神慰撫金</th>
+            </tr>
+          </thead>
+          <tbody id="tr-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 詳情彈窗 -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <div class="modal-top">
+        <div>
+          <h3 id="modal-title" style="margin:0 0 6px;"></h3>
+          <div id="modal-sub" style="font-size:13px;color:var(--muted);"></div>
+        </div>
+        <button class="close-btn" id="modal-close">關閉</button>
+      </div>
+      <div id="modal-link" style="margin:12px 0;"></div>
+      <h4>AI 結構化解析</h4>
+      <pre id="modal-json"></pre>
+      <h4>判決內容摘要／全文片段</h4>
+      <pre id="modal-excerpt"></pre>
+    </div>
+  </div>
+
+  <script>
+    let allCases = [];
+
+    function fmtMoney(n) {
+      const num = Number(n || 0);
+      if (!num) return "—";
+      return "NT$ " + Math.round(num).toLocaleString("zh-Hant-TW");
+    }
+
+    function outcomeBadge(outcome) {
+      const s = outcome || "未標示";
+      if (s.includes("全勝")) return `<span class="badge b-win">${s}</span>`;
+      if (s.includes("一部")) return `<span class="badge b-partial">${s}</span>`;
+      if (s.includes("敗訴") || s.includes("保險公司勝訴")) return `<span class="badge b-lose">${s}</span>`;
+      return `<span class="badge" style="background:#e2e8f0;">${s}</span>`;
+    }
+
+    function openModal(item) {
+      document.getElementById("modal-title").textContent = item.case_title || item.case_id;
+      document.getElementById("modal-sub").textContent = `類別：${item.category} ｜ 裁判/收錄日期：${item.decision_date}`;
+      const linkBox = document.getElementById("modal-link");
+      if (item.source_url) {
+        linkBox.innerHTML = `<a class="ext-link" href="${item.source_url}" target="_blank" rel="noopener noreferrer">前往司法院檢視原始判決網頁 ↗</a>`;
+      } else {
+        linkBox.innerHTML = `<span style="color:var(--muted);font-size:13px;">尚無原始連結</span>`;
+      }
+      document.getElementById("modal-json").textContent = JSON.stringify(item.data, null, 2);
+      document.getElementById("modal-excerpt").textContent = item.excerpt || "（無保存片段）";
+      document.getElementById("modal").classList.add("open");
+    }
+
+    document.getElementById("modal-close").onclick = () => document.getElementById("modal").classList.remove("open");
+    document.getElementById("modal").onclick = (e) => {
+      if (e.target.id === "modal") document.getElementById("modal").classList.remove("open");
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    function renderInsurance() {
+      const company = document.getElementById("ins-company").value;
+      const kw = document.getElementById("ins-keyword").value.trim().toLowerCase();
+
+      const list = allCases.filter(c => {
+        if (c.category !== "INSURANCE") return false;
+        const d = c.data || {};
+        const insName = d.insurer || "";
+        if (company && insName !== company) return false;
+        if (kw) {
+          const blob = JSON.stringify(d).toLowerCase() + " " + (c.case_title || "").toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      let win = 0, partial = 0, lose = 0;
+      list.forEach(c => {
+        const o = (c.data && c.data.outcome) || "";
+        if (o.includes("全勝")) win++;
+        else if (o.includes("一部")) partial++;
+        else if (o.includes("敗訴") || o.includes("保險公司勝訴")) lose++;
+      });
+
+      const total = list.length || 1;
+      const winPct = ((win / total) * 100).toFixed(1);
+      const partialPct = ((partial / total) * 100).toFixed(1);
+      const losePct = ((lose / total) * 100).toFixed(1);
+
+      document.getElementById("ins-stats").innerHTML = `
+        <div class="stat-box"><div class="stat-label">符合案件數</div><div class="stat-val">${list.length}</div></div>
+        <div class="stat-box"><div class="stat-label">保戶全勝</div><div class="stat-val" style="color:var(--win)">${win} (${winPct}%)</div></div>
+        <div class="stat-box"><div class="stat-label">保戶一部勝訴</div><div class="stat-val" style="color:var(--partial)">${partial} (${partialPct}%)</div></div>
+        <div class="stat-box"><div class="stat-label">保險公司勝訴</div><div class="stat-val" style="color:var(--lose)">${lose} (${losePct}%)</div></div>
+      `;
+
+      document.getElementById("ins-bar").innerHTML = `
+        <div style="width:${winPct}%;background:var(--win);"></div>
+        <div style="width:${partialPct}%;background:var(--partial);"></div>
+        <div style="width:${losePct}%;background:var(--lose);"></div>
+      `;
+
+      const tbody = document.getElementById("ins-tbody");
+      tbody.innerHTML = list.map((c, idx) => {
+        const d = c.data || {};
+        return `
+          <tr class="clickable" data-idx="${idx}">
+            <td>${c.decision_date}</td>
+            <td>${c.case_title || c.case_id}</td>
+            <td>${d.insurer || "—"}</td>
+            <td>${outcomeBadge(d.outcome)}</td>
+            <td>${d.core_dispute || "—"}</td>
+            <td>${fmtMoney(d.claimed_amount)} / ${fmtMoney(d.awarded_amount)}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" style="color:var(--muted)">查無符合條件的保險判決</td></tr>`;
+
+      tbody.querySelectorAll("tr.clickable").forEach(tr => {
+        tr.onclick = () => openModal(list[Number(tr.dataset.idx)]);
+      });
+    }
+
+    function renderTraffic() {
+      const allTraffic = allCases.filter(c => c.category === "TRAFFIC");
+
+      // 建立傷勢統計字典
+      const injuryMap = {};
+      allTraffic.forEach(c => {
+        const d = c.data || {};
+        const amt = Number(d.consolatio_final_awarded || d.consolatio_assessed_before_fault || 0);
+        const injuries = Array.isArray(d.injuries) && d.injuries.length ? d.injuries : ["未註明傷勢"];
+        injuries.forEach(inj => {
+          const name = String(inj).trim();
+          if (!name) return;
+          if (!injuryMap[name]) injuryMap[name] = [];
+          if (amt > 0) injuryMap[name].push(amt);
+        });
+      });
+
+      const injurySelect = document.getElementById("tr-injury-select");
+      const currentInj = injurySelect.value;
+      const sortedInjuries = Object.keys(injuryMap).sort((a, b) => injuryMap[b].length - injuryMap[a].length);
+      injurySelect.innerHTML = `<option value="">全部傷勢（彙整）</option>` +
+        sortedInjuries.map(n => `<option value="${n}" ${n === currentInj ? "selected" : ""}>${n} (${injuryMap[n].length}筆金額)</option>`).join("");
+
+      const kw = document.getElementById("tr-keyword").value.trim().toLowerCase();
+      const selectedInj = injurySelect.value;
+
+      const filtered = allTraffic.filter(c => {
+        const d = c.data || {};
+        const injList = Array.isArray(d.injuries) ? d.injuries.join(" ") : "";
+        if (selectedInj && !injList.includes(selectedInj)) return false;
+        if (kw) {
+          const blob = JSON.stringify(d).toLowerCase() + " " + (c.case_title || "").toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      const amounts = filtered
+        .map(c => Number((c.data && (c.data.consolatio_final_awarded || c.data.consolatio_assessed_before_fault)) || 0))
+        .filter(v => v > 0);
+
+      const minVal = amounts.length ? Math.min(...amounts) : 0;
+      const maxVal = amounts.length ? Math.max(...amounts) : 0;
+      const avgVal = amounts.length ? amounts.reduce((a, b) => a + b, 0) / amounts.length : 0;
+
+      document.getElementById("tr-stats").innerHTML = `
+        <div class="stat-box"><div class="stat-label">符合案件數</div><div class="stat-val">${filtered.length}</div></div>
+        <div class="stat-box"><div class="stat-label">最低精神慰撫金</div><div class="stat-val">${fmtMoney(minVal)}</div></div>
+        <div class="stat-box"><div class="stat-label">平均精神慰撫金</div><div class="stat-val" style="color:var(--primary)">${fmtMoney(avgVal)}</div></div>
+        <div class="stat-box"><div class="stat-label">最高精神慰撫金</div><div class="stat-val">${fmtMoney(maxVal)}</div></div>
+      `;
+
+      // 彙整表
+      const sumBody = document.getElementById("tr-summary-tbody");
+      sumBody.innerHTML = sortedInjuries
+        .filter(n => !kw || n.toLowerCase().includes(kw))
+        .map(n => {
+          const arr = injuryMap[n];
+          const mn = arr.length ? Math.min(...arr) : 0;
+          const mx = arr.length ? Math.max(...arr) : 0;
+          const av = arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+          return `
+            <tr class="clickable" data-inj="${n}">
+              <td><strong>${n}</strong></td>
+              <td>${arr.length}</td>
+              <td>${fmtMoney(mn)}</td>
+              <td>${fmtMoney(av)}</td>
+              <td>${fmtMoney(mx)}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="5" style="color:var(--muted)">尚無傷勢金額資料</td></tr>`;
+
+      sumBody.querySelectorAll("tr.clickable").forEach(tr => {
+        tr.onclick = () => {
+          injurySelect.value = tr.dataset.inj;
+          renderTraffic();
+        };
+      });
+
+      // 判決明細表
+      const trBody = document.getElementById("tr-tbody");
+      trBody.innerHTML = filtered.map((c, idx) => {
+        const d = c.data || {};
+        const injText = Array.isArray(d.injuries) ? d.injuries.join("、") : "—";
+        const amt = d.consolatio_final_awarded || d.consolatio_assessed_before_fault || 0;
+        const fault = d.plaintiff_fault_ratio !== undefined ? `${d.plaintiff_fault_ratio}%` : "—";
+        return `
+          <tr class="clickable" data-idx="${idx}">
+            <td>${c.decision_date}</td>
+            <td>${c.case_title || c.case_id}</td>
+            <td>${injText}</td>
+            <td>${fault}</td>
+            <td><strong>${fmtMoney(amt)}</strong></td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="5" style="color:var(--muted)">查無符合條件的車禍判決</td></tr>`;
+
+      trBody.querySelectorAll("tr.clickable").forEach(tr => {
+        tr.onclick = () => openModal(filtered[Number(tr.dataset.idx)]);
+      });
+    }
+
+    async function init() {
+      try {
+        const res = await fetch("./data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("找不到 data.json");
+        const payload = await res.json();
+        allCases = payload.cases || [];
+        document.getElementById("meta-info").textContent =
+          `已收錄分析判決：${allCases.length} 筆 ｜ 最後更新：${new Date(payload.generated_at).toLocaleString("zh-Hant-TW")}`;
+
+        const companies = [...new Set(
+          allCases
+            .filter(c => c.category === "INSURANCE" && c.data && c.data.insurer)
+            .map(c => c.data.insurer)
+        )];
+        const compSel = document.getElementById("ins-company");
+        compSel.innerHTML = `<option value="">全部保險公司</option>` +
+          companies.map(name => `<option value="${name}">${name}</option>`).join("");
+
+        document.getElementById("ins-company").onchange = renderInsurance;
+        document.getElementById("ins-keyword").oninput = renderInsurance;
+        document.getElementById("tr-injury-select").onchange = renderTraffic;
+        document.getElementById("tr-keyword").oninput = renderTraffic;
+
+        renderInsurance();
+        renderTraffic();
+      } catch (err) {
+        document.getElementById("meta-info").textContent =
+          "尚未產生 data.json（請先在 GitHub Actions 執行一次流程以產生資料）：" + err.message;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
