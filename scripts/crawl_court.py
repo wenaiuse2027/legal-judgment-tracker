@@ -5,7 +5,11 @@ from db import get_conn
 
 SEARCH_QUERIES = [
     {"category": "INSURANCE", "keyword": "保險契約 理賠 給付保險金"},
+    {"category": "INSURANCE", "keyword": "醫療保險 住院 實支實付"},
+    {"category": "INSURANCE", "keyword": "意外傷害保險 保險事故 拒賠"},
     {"category": "TRAFFIC", "keyword": "車禍 損害賠償 精神慰撫金"},
+    {"category": "TRAFFIC", "keyword": "交通事故 骨折 慰撫金"},
+    {"category": "TRAFFIC", "keyword": "車禍 腦震盪 勞動能力減損"},
 ]
 
 EXCLUDE_WORDS = ("執事聲", "消債", "聲請", "抗告", "裁定", "補", "救", "醫")
@@ -75,7 +79,7 @@ def run_crawl(days_back: int = 365):
 
                 print(f"篩選後找到 {len(candidates)} 筆實體判決連結")
 
-                for item in candidates[:25]:
+                for item in candidates[:15]:
                     href = item["href"]
                     title = item["text"]
                     detail_url = href if href.startswith("http") else f"https://judgment.judicial.gov.tw/FJUD/{href.lstrip('/')}"
