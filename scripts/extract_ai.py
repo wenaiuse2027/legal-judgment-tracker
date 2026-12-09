@@ -35,7 +35,7 @@ def run_extraction():
         for case_id, source, category, decision_date, excerpt in rows:
             try:
                 resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    model="gemini-3.5-flash-lite",
                     contents=f"類別：{category}\n日期：{decision_date}\n判決內容：\n{excerpt}",
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_INSTRUCTION,
