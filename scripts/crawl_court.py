@@ -19,7 +19,7 @@ def ensure_extra_columns():
             cur.execute("ALTER TABLE raw_cases ADD COLUMN IF NOT EXISTS source_url TEXT;")
         conn.commit()
 
-def run_crawl(days_back: int = 21):
+def run_crawl(days_back: int = 365):
     ensure_extra_columns()
     now_tw = datetime.now(timezone(timedelta(hours=8)))
     start_dt = now_tw - timedelta(days=days_back)
@@ -75,7 +75,7 @@ def run_crawl(days_back: int = 21):
 
                 print(f"篩選後找到 {len(candidates)} 筆實體判決連結")
 
-                for item in candidates[:12]:
+                for item in candidates[:25]:
                     href = item["href"]
                     title = item["text"]
                     detail_url = href if href.startswith("http") else f"https://judgment.judicial.gov.tw/FJUD/{href.lstrip('/')}"
@@ -113,4 +113,4 @@ def run_crawl(days_back: int = 21):
     print(f"本次爬蟲結束，共新增 {total_new} 筆新判決。")
 
 if __name__ == "__main__":
-    run_crawl(days_back=21)
+    run_crawl(days_back=365)
